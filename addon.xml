@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.bingebase" name="Bingebase" version="1.0.0" provider-name="Bingebase">
+<addon id="script.bingebase" name="Bingebase" version="1.0.2" provider-name="Bingebase">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -11,5 +11,20 @@
     <source>https://github.com/Bingebase/script.bingebase</source>
     <summary lang="en_GB">Track movies and TV shows to Bingebase</summary>
     <description lang="en_GB">Automatically scrobble what you watch and sync your watch history between Kodi and Bingebase.</description>
+    <news>
+v1.0.2
+- Add news tag and prepare for Kodi repository submission
+
+v1.0.1
+- Changed license to GPL-2.0-or-later for Kodi repository compatibility
+
+v1.0.0
+- Initial release
+- Scrobbling for movies and TV episodes
+- Two-way sync with Bingebase
+- Device authorization flow
+- Scheduled background sync (6h/12h/24h intervals)
+- Sync on Kodi startup and library update
+    </news>
   </extension>
 </addon>
