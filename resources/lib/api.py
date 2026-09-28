@@ -64,6 +64,23 @@ class BingebaseAPI:
             return None
         return self._request(self.webhook_url, data=payload, auth=False)
 
+    def playback_event(self, payload):
+        """Now Playing event (start/pause/resume/seek/progress/stop below the
+        threshold). One short attempt: a lost live event is corrected by the
+        next one, and a slow server must never stall the player."""
+        if not self.webhook_url:
+            return None
+        body = json.dumps(payload).encode('utf-8')
+        req = Request(self.webhook_url, data=body, headers={
+            'Content-Type': 'application/json',
+            'User-Agent': 'Kodi/script.bingebase',
+        })
+        try:
+            urlopen(req, timeout=10).read()
+        except (HTTPError, URLError, OSError) as e:
+            log_error('Playback event failed: {}'.format(e))
+        return None
+
     def import_history(self, movies, episodes):
         url = '{}/api/v1/kodi/import'.format(BASE_URL)
         payload = {'movies': movies, 'episodes': episodes}

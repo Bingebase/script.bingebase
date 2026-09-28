@@ -57,6 +57,10 @@ msgctxt "#32015"
 msgid "Show notification on scrobble"
 msgstr ""
 
+msgctxt "#32016"
+msgid "Show what I'm watching in Bingebase"
+msgstr ""
+
 # Sync settings
 msgctxt "#32020"
 msgid "Sync"
