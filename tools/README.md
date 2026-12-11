@@ -75,6 +75,8 @@ Whichever way: never change `https://bingebase.com/kodi/` once people have insta
 
 ## A release
 
+`tools/release.sh <version>` does steps 2 to 5 for the GitHub Releases way of hosting: it builds from the pushed tag and creates a draft release holding every file (icons under their flat names). Publishing the draft makes all of them the latest release in one step, so no Kodi sees a half-uploaded release. The steps by hand, for static hosting:
+
 1. Bump `version` in `addon.xml`, update `<news>` (at most 1500 characters) and `changelog.txt`, commit, and tag `v<version>`.
 2. Run `python3 tools/build_repo.py /some/folder --ref v<version>`.
 3. Upload the new zips, their `.sha256` files and the icons first.
