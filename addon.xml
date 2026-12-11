@@ -16,7 +16,9 @@
     <description lang="en_GB">Automatically scrobble what you watch and sync your watch history between Kodi and Bingebase.</description>
     <news>
 v1.1.1
-- Fix the sync interval setting: the choice (Off, 6, 12 or 24 hours) now shows as text and is the interval used
+- Fix the sync interval setting: the menu shows Off, 6, 12 and 24 hours as text, and a choice made there is the interval used
+- Synced watches send their play time in UTC, so Bingebase no longer shows them off by your time zone
+- Includes everything in 1.1.0 (Now Playing, on by default)
 
 v1.1.0
 - Now Playing: show what you're watching in Bingebase (start, pause, resume, seek, a 5-minute heartbeat)
@@ -36,20 +38,6 @@ v1.0.4
 
 v1.0.3
 - Incremental Kodi-to-Bingebase sync (initial)
-
-v1.0.2
-- Add news tag and prepare for Kodi repository submission
-
-v1.0.1
-- Changed license to GPL-2.0-or-later for Kodi repository compatibility
-
-v1.0.0
-- Initial release
-- Scrobbling for movies and TV episodes
-- Two-way sync with Bingebase
-- Device authorization flow
-- Scheduled background sync (6h/12h/24h intervals)
-- Sync on Kodi startup and library update
     </news>
   </extension>
 </addon>

@@ -47,19 +47,16 @@ def reload_addon():
     ADDON = xbmcaddon.Addon()
 
 
-# Sync interval: the stored value -> hours. The setting is a labelenum whose
-# entries are the string ids of its labels ("32030" to "32033"), the same values
-# a choice stored before 1.1.1 (when the labels showed as raw ids). "0" to "3"
-# are the indexes the old default ("3") and older builds stored.
+# Sync interval: the stored value -> hours. Since 1.1.1 the menu stores
+# "off", "6h", "12h" or "24h". Before, the menu showed raw label ids and stored
+# "3" (the default) or "32030" to "32033", and every one of them ran as 24 hours
+# (nobody could read the menu), so those keep meaning 24 hours: only a choice
+# made in the fixed menu changes the interval.
 SYNC_INTERVALS = {
-    '32030': 0,   # Off
-    '32031': 6,   # 6 hours
-    '32032': 12,  # 12 hours
-    '32033': 24,  # 24 hours
-    '0': 0,
-    '1': 6,
-    '2': 12,
-    '3': 24,
+    'off': 0,
+    '6h': 6,
+    '12h': 12,
+    '24h': 24,
 }
 
 

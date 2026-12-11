@@ -28,6 +28,25 @@ def _to_kodi_datetime(iso_string):
     return time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(epoch))
 
 
+def _kodi_datetime_to_utc(kodi_string):
+    """Convert Kodi's lastplayed (local wall time with no zone, e.g.
+    '2026-12-06 10:49:00') to UTC ISO 8601 with a 'Z' (e.g.
+    '2026-12-06T03:49:00Z' for UTC+7), so Bingebase never has to guess the
+    zone. Up to 1.1.0 the raw local value was sent and the server read it as
+    UTC, which put synced watches off by the user's UTC offset. strptime
+    leaves tm_isdst at -1, so mktime applies the offset (DST included) that
+    the local zone had on that date, not today's. Anything else is sent as
+    it came (an empty value stays empty)."""
+    if not kodi_string:
+        return kodi_string
+    try:
+        t = time.strptime(kodi_string, '%Y-%m-%d %H:%M:%S')
+        epoch = time.mktime(t)
+    except (ValueError, OverflowError):
+        return kodi_string
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(epoch))
+
+
 def _watched_filter(since_iso=None):
     """Build VideoLibrary filter. Optionally narrow to items played after since_iso
     (ISO 8601, e.g. '2026-05-09T18:46:43Z'). When since_iso is None, returns the
@@ -90,7 +109,7 @@ def _format_movie_for_import(movie):
         'title': movie.get('title', ''),
         'year': movie.get('year', 0),
         'playcount': movie.get('playcount', 1),
-        'lastplayed': movie.get('lastplayed', ''),
+        'lastplayed': _kodi_datetime_to_utc(movie.get('lastplayed', '')),
         'uniqueIds': movie.get('uniqueid', {}),
     }
 
@@ -108,7 +127,7 @@ def _format_episode_for_import(episode, show_uids_cache):
         'season': episode.get('season', 0),
         'episode': episode.get('episode', 0),
         'playcount': episode.get('playcount', 1),
-        'lastplayed': episode.get('lastplayed', ''),
+        'lastplayed': _kodi_datetime_to_utc(episode.get('lastplayed', '')),
         'uniqueIds': episode.get('uniqueid', {}),
         'showUniqueIds': {
             'tmdb': show_uids.get('tmdb', ''),
