@@ -5,6 +5,7 @@ v1.1.1 (unreleased)
 - New setting "Skip plays from Plex, Jellyfin and Emby add-ons", off by default: for people whose Plex, Jellyfin or Emby server is itself connected to Bingebase, so plays from PlexKodiConnect, Jellyfin for Kodi, Emby for Kodi, JellyCon, EmbyCon, Composite or PlexMod are not sent twice
 - A scrobble no longer holds Kodi's player callback for up to 17 seconds of retries
 - The settings buttons (Authorize, Disconnect, Sync now) run through a script entry (default.py), so Kodi 21 no longer logs "RunScript called for a non-script addon ... deprecated" for them. Bingebase is now also listed under Program add-ons, where it opens its settings
+- Files that Kodi's library does not know (no title, no ids) are no longer sent: they showed up on Bingebase as a "not found" error
 - Note: 1.1.0 was never released (commit 98fa0f7). Releasing 1.1.1 also releases everything in 1.1.0, including Now Playing, which is on by default
 
 v1.1.0 (2026-09-28, never released)

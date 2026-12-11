@@ -56,9 +56,16 @@ class BingebasePlayer(xbmc.Player):
             if media_type == 'episode' and not get_setting_bool('scrobble_episodes'):
                 return
 
+            media_info = self._build_media_info(info_tag, media_type)
+            if not self._identifiable(media_info):
+                # A file Kodi's library knows nothing about: Bingebase could
+                # not tell what it is, so nothing is sent for it.
+                log('Not tracking this {}: it has no title and no ids'.format(media_type))
+                return
+
             self._total_time = self.getTotalTime()
             self._last_time = self.getTime()
-            self._media_info = self._build_media_info(info_tag, media_type)
+            self._media_info = media_info
             self._playing = True
             self._paused = False
             self._skipped_source = None
@@ -186,6 +193,16 @@ class BingebasePlayer(xbmc.Player):
             self.queue.kick()
         except Exception:
             log_error('Failed to scrobble {}'.format(title))
+
+    @staticmethod
+    def _identifiable(info):
+        """True when the play has a title or at least one id to look it up by."""
+        title_key = 'tvShowTitle' if info.get('mediaType') == 'episode' else 'title'
+        if (info.get(title_key) or '').strip():
+            return True
+        ids = list((info.get('uniqueIds') or {}).values())
+        ids += list((info.get('showUniqueIds') or {}).values())
+        return any(str(value or '').strip() for value in ids)
 
     def _build_media_info(self, info_tag, media_type):
         info = {
