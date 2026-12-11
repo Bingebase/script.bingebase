@@ -1,4 +1,5 @@
 import json
+import os
 
 import xbmc
 import xbmcaddon
@@ -9,7 +10,20 @@ ADDON = xbmcaddon.Addon()
 ADDON_ID = ADDON.getAddonInfo('id')
 ADDON_NAME = ADDON.getAddonInfo('name')
 
-BASE_URL = 'https://bingebase.com'
+DEFAULT_BASE_URL = 'https://bingebase.com'
+
+
+def _base_url():
+    """The Bingebase server. Developer option: BINGEBASE_BASE_URL in Kodi's
+    environment (e.g. http://127.0.0.1:3005 for a local server) replaces it,
+    read only when set and only an http(s) address. Users never see it."""
+    value = (os.environ.get('BINGEBASE_BASE_URL') or '').strip().rstrip('/')
+    if value.startswith(('http://', 'https://')):
+        return value
+    return DEFAULT_BASE_URL
+
+
+BASE_URL = _base_url()
 
 
 def get_setting(setting_id):

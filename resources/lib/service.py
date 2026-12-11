@@ -5,7 +5,7 @@ import xbmc
 import xbmcgui
 
 from resources.lib.utils import (
-    get_setting, get_setting_bool, get_sync_interval_hours,
+    BASE_URL, DEFAULT_BASE_URL, get_setting, get_setting_bool, get_sync_interval_hours,
     localize, log, log_error, notify, profile_folder, reload_addon
 )
 
@@ -28,6 +28,7 @@ class BingebaseMonitor(xbmc.Monitor):
         reload_addon()
         self.service.reload_api()
         self.service.check_token_changed()
+        self.service.log_sync_interval()
 
     def onScanFinished(self, library):
         if library != 'video' or not get_setting_bool('sync_on_library_update'):
@@ -49,6 +50,7 @@ class BingebaseService:
         self._last_known_token = ''
         self._start_time = 0
         self.queue = None
+        self._logged_interval = None
 
     def _make_queue(self):
         from resources.lib import api as api_module
@@ -73,6 +75,14 @@ class BingebaseService:
         due = self.queue.next_due()
         if due is not None and due <= time.time():
             self.queue.kick()
+
+    def log_sync_interval(self, always=False):
+        value = get_setting('sync_interval')
+        if always or value != self._logged_interval:
+            self._logged_interval = value
+            hours = get_sync_interval_hours()
+            log('Scheduled sync: {} (sync_interval="{}")'.format(
+                'every {} hours'.format(hours) if hours else 'off', value))
 
     def in_startup_grace(self):
         return self._start_time > 0 and (time.time() - self._start_time) < LIBRARY_SCAN_TRIGGER_GRACE
@@ -125,6 +135,9 @@ class BingebaseService:
         from resources.lib.auth import is_connected, start_authorization
 
         log('Bingebase service starting')
+        if BASE_URL != DEFAULT_BASE_URL:
+            log('Using the server {} (BINGEBASE_BASE_URL)'.format(BASE_URL))
+        self.log_sync_interval(always=True)
 
         self._start_time = time.time()
         # Capture token BEFORE the monitor exists. Kodi fires onSettingsChanged
