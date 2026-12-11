@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<addon id="repository.bingebase" name="Bingebase Repository" version="1.0.0" provider-name="Bingebase">
+  <requires>
+    <import addon="xbmc.addon" version="12.0.0"/>
+  </requires>
+  <!-- All three URLs share one base, https://bingebase.com/kodi/. To move
+       the repository, change BASE_URL in tools/build_repo.py (or pass
+       base-url): the build writes it here in the zip it makes. Kodi 19 and
+       later read checksum@verify and hashes (xbmc/addons/Repository.cpp). -->
+  <extension point="xbmc.addon.repository" name="Bingebase Repository">
+    <dir>
+      <info compressed="false">https://bingebase.com/kodi/addons.xml</info>
+      <checksum verify="sha256">https://bingebase.com/kodi/addons.xml.sha256</checksum>
+      <datadir zip="true">https://bingebase.com/kodi/</datadir>
+      <hashes>sha256</hashes>
+    </dir>
+  </extension>
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Bingebase add-ons for Kodi</summary>
+    <description lang="en_GB">Installs the Bingebase add-on and keeps it up to date. Bingebase tracks the movies and TV shows you watch.</description>
+    <platform>all</platform>
+    <license>GPL-2.0-or-later</license>
+    <website>https://bingebase.com</website>
+    <source>https://github.com/Bingebase/script.bingebase</source>
+    <assets>
+      <icon>icon.png</icon>
+    </assets>
+  </extension>
+</addon>

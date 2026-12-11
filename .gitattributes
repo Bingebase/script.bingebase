@@ -1,0 +1,7 @@
+# Kept out of `git archive`, so an export is the add-on and nothing else: the
+# Kodi repository submission (SUBMISSION.md) and tools/build_repo.py both use it.
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/SUBMISSION.md export-ignore
+/tools export-ignore
+/repository.bingebase export-ignore
