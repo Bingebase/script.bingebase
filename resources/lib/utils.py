@@ -3,6 +3,7 @@ import json
 import xbmc
 import xbmcaddon
 import xbmcgui
+import xbmcvfs
 
 ADDON = xbmcaddon.Addon()
 ADDON_ID = ADDON.getAddonInfo('id')
@@ -24,6 +25,16 @@ def get_setting_int(setting_id):
         return int(ADDON.getSetting(setting_id))
     except (ValueError, TypeError):
         return 0
+
+
+def localize(string_id):
+    return ADDON.getLocalizedString(string_id)
+
+
+def profile_folder():
+    """The add-on's own data folder (special://profile/addon_data/...), as
+    a real path."""
+    return xbmcvfs.translatePath(ADDON.getAddonInfo('profile'))
 
 
 def set_setting(setting_id, value):

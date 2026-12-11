@@ -8,8 +8,11 @@ Automatically scrobble what you watch and sync your watch history between Kodi a
 - **Two-way sync** — import Kodi watch history to Bingebase and export Bingebase history back to Kodi
 - **Scheduled sync** — periodic background sync (6h / 12h / 24h intervals)
 - **Library update sync** — sync when Kodi finishes a library scan
+- **Offline queue** — a play Bingebase cannot take right away is saved and sent later with the time you watched it (up to 30 days)
 
 ## Installation
+
+From the Kodi add-on repository (**Add-ons > Install from repository > Kodi Add-on repository > Services > Bingebase**), or from a release zip:
 
 1. Download the latest release zip
 2. In Kodi, go to **Add-ons > Install from zip file**
@@ -38,6 +41,8 @@ Copy or symlink the `script.bingebase` folder into your Kodi addons directory:
 - Toggle movies and TV episodes independently
 - Set a scrobble threshold (percentage watched before scrobbling on stop)
 - Show notifications on scrobble
+- Show what I'm watching in Bingebase (Now Playing)
+- Skip plays from Plex, Jellyfin and Emby add-ons (off by default). Turn it on only if your Plex, Jellyfin or Emby server is itself connected to Bingebase; otherwise those plays would not be tracked at all
 
 ### Sync
 - Sync on startup

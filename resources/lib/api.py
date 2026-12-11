@@ -1,5 +1,6 @@
 import json
 import time
+from http.client import HTTPException
 from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 from urllib.error import URLError, HTTPError
@@ -12,6 +13,29 @@ from resources.lib.utils import get_setting, log, log_error, BASE_URL
 # the server is briefly overloaded mid-first-sync.
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = (2, 5, 10)
+# One scrobble try; a failed one waits in the scrobble queue instead.
+SCROBBLE_TIMEOUT = 20
+HEADERS = {
+    'Content-Type': 'application/json',
+    'User-Agent': 'Kodi/script.bingebase',
+}
+
+# Called after any call Bingebase answered with success: proof the server is
+# reachable, so the service sends what waits in the scrobble queue.
+_success_listeners = []
+
+
+def add_success_listener(callback):
+    if callback not in _success_listeners:
+        _success_listeners.append(callback)
+
+
+def _succeeded():
+    for callback in list(_success_listeners):
+        try:
+            callback()
+        except Exception:
+            log_error('Success listener failed')
 
 
 class BingebaseAPI:
@@ -20,10 +44,7 @@ class BingebaseAPI:
         self.webhook_url = get_setting('webhook_url')
 
     def _request(self, url, data=None, method=None, auth=True):
-        headers = {
-            'Content-Type': 'application/json',
-            'User-Agent': 'Kodi/script.bingebase',
-        }
+        headers = dict(HEADERS)
         if auth and self.token:
             headers['Authorization'] = 'Bearer {}'.format(self.token)
 
@@ -35,6 +56,7 @@ class BingebaseAPI:
             try:
                 response = urlopen(req, timeout=120)
                 response_body = response.read().decode('utf-8')
+                _succeeded()
                 if response_body:
                     return json.loads(response_body)
                 return None
@@ -59,10 +81,15 @@ class BingebaseAPI:
     def is_connected(self):
         return bool(self.token)
 
-    def scrobble(self, payload):
+    def deliver_scrobble(self, payload):
+        """One try at sending a finished play. Raises on any failure (the
+        scrobble queue decides: retry later, drop, or wait for a re-pair).
+        The webhook URL holds the token, so no Authorization header."""
         if not self.webhook_url:
-            return None
-        return self._request(self.webhook_url, data=payload, auth=False)
+            raise URLError('not connected')
+        body = json.dumps(payload).encode('utf-8')
+        req = Request(self.webhook_url, data=body, headers=dict(HEADERS))
+        urlopen(req, timeout=SCROBBLE_TIMEOUT).read()
 
     def playback_event(self, payload):
         """Now Playing event (start/pause/resume/seek/progress/stop below the
@@ -71,14 +98,13 @@ class BingebaseAPI:
         if not self.webhook_url:
             return None
         body = json.dumps(payload).encode('utf-8')
-        req = Request(self.webhook_url, data=body, headers={
-            'Content-Type': 'application/json',
-            'User-Agent': 'Kodi/script.bingebase',
-        })
+        req = Request(self.webhook_url, data=body, headers=dict(HEADERS))
         try:
             urlopen(req, timeout=10).read()
-        except (HTTPError, URLError, OSError) as e:
+        except (HTTPError, URLError, OSError, HTTPException) as e:
             log_error('Playback event failed: {}'.format(e))
+            return None
+        _succeeded()
         return None
 
     def import_history(self, movies, episodes):

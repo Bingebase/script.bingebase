@@ -61,6 +61,14 @@ msgctxt "#32016"
 msgid "Show what I'm watching in Bingebase"
 msgstr ""
 
+msgctxt "#32017"
+msgid "Skip plays from Plex, Jellyfin and Emby add-ons"
+msgstr ""
+
+msgctxt "#32018"
+msgid "Only if that server is also connected to Bingebase"
+msgstr ""
+
 # Sync settings
 msgctxt "#32020"
 msgid "Sync"
@@ -150,4 +158,12 @@ msgstr ""
 
 msgctxt "#32048"
 msgid "Disconnected"
+msgstr ""
+
+msgctxt "#32049"
+msgid "Saved, will send when Bingebase is reachable: {0}"
+msgstr ""
+
+msgctxt "#32050"
+msgid "Bingebase connection expired. Authorize again to send saved plays"
 msgstr ""

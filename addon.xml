@@ -18,6 +18,8 @@
 v1.1.1
 - Fix the sync interval setting: the menu shows Off, 6, 12 and 24 hours as text, and a choice made there is the interval used
 - Synced watches send their play time in UTC, so Bingebase no longer shows them off by your time zone
+- A play Bingebase cannot take right away (offline, server error) is saved and sent later with the time you watched it
+- New setting: skip plays from Plex, Jellyfin and Emby add-ons (off; for people whose server is connected to Bingebase)
 - Includes everything in 1.1.0 (Now Playing, on by default)
 
 v1.1.0

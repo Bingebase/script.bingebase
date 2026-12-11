@@ -4,9 +4,10 @@ import uuid
 
 import xbmc
 
+from resources.lib import sources
 from resources.lib.utils import (
     get_setting, get_setting_bool, get_setting_int, get_show_uniqueids,
-    log, log_error, notify, set_setting
+    log, log_error, set_setting
 )
 
 # Live playback ("Now Playing"): a heartbeat every 5 minutes and seeks sent
@@ -24,9 +25,10 @@ def device_id():
 
 
 class BingebasePlayer(xbmc.Player):
-    def __init__(self, api):
+    def __init__(self, api, queue=None):
         super().__init__()
         self.api = api
+        self.queue = queue
         self._playing = False
         self._paused = False
         self._media_info = None
@@ -34,6 +36,9 @@ class BingebasePlayer(xbmc.Player):
         self._last_time = 0
         self._last_heartbeat = 0
         self._seek_pending_at = None
+        # Set when "Skip plays from Plex, Jellyfin and Emby add-ons" is on
+        # and this play comes from one of them: nothing is sent for it.
+        self._skipped_source = None
 
     def onAVStarted(self):
         if not get_setting_bool('scrobble_enabled'):
@@ -56,6 +61,13 @@ class BingebasePlayer(xbmc.Player):
             self._media_info = self._build_media_info(info_tag, media_type)
             self._playing = True
             self._paused = False
+            self._skipped_source = None
+            if get_setting_bool('skip_media_server_addons'):
+                try:
+                    self._note_source(*sources.detect(self, info_tag, media_type))
+                except Exception:
+                    # Unsure means the play counts.
+                    log_error('Could not tell where this play comes from')
             self._send_live('start')
         except RuntimeError:
             log_error('Failed to get video info on playback start')
@@ -99,12 +111,22 @@ class BingebasePlayer(xbmc.Player):
         if not self._playing:
             return
         self._update_time()
+        if self._skipped_source is None and get_setting_bool('skip_media_server_addons'):
+            # Some add-ons mark their play only after our start callback.
+            self._note_source(*sources.detect_late())
         now = time.time()
         if self._seek_pending_at and now - self._seek_pending_at >= SEEK_DEBOUNCE_SECONDS:
             self._seek_pending_at = None
             self._send_live('seek')
         elif now - self._last_heartbeat >= HEARTBEAT_SECONDS:
             self._send_live('progress')
+
+    def _note_source(self, name, reason):
+        if name and self._media_info is not None:
+            self._skipped_source = name
+            log('Skipping {} "{}": it plays from {} ({}); "Skip plays from Plex, Jellyfin '
+                'and Emby add-ons" is on'.format(
+                    self._media_info.get('mediaType'), self._media_info.get('title'), name, reason))
 
     def _update_time(self):
         try:
@@ -134,14 +156,14 @@ class BingebasePlayer(xbmc.Player):
 
     def _send_live(self, event):
         """Live playback event, off the player thread (never stalls playback)."""
-        if not self._now_playing_enabled() or self._media_info is None:
+        if not self._now_playing_enabled() or self._media_info is None or self._skipped_source:
             return
         self._last_heartbeat = time.time()
         payload = self._payload(event, self._last_time)
         threading.Thread(target=self.api.playback_event, args=(payload,), daemon=True).start()
 
     def _handle_scrobble(self, event, current_time):
-        if self._total_time <= 0:
+        if self._total_time <= 0 or self._skipped_source:
             return
 
         percent = (current_time / self._total_time) * 100
@@ -152,17 +174,18 @@ class BingebasePlayer(xbmc.Player):
             self._send_live('stop')
             return
 
+        if self.api is None or self.queue is None:
+            return
+
         payload = self._payload(event, current_time)
-
+        title = self._media_info.get('title') or 'Unknown'
         try:
-            self.api.scrobble(payload)
-            title = self._media_info.get('title', 'Unknown')
-            log('Scrobbled: {}'.format(title))
-
-            if get_setting_bool('scrobble_notify'):
-                notify('Scrobbled: {}'.format(title))
+            # Saved first (with the finish time), then sent off this thread:
+            # a play survives an outage or Kodi being switched off now.
+            self.queue.add(payload, title=title, finished_at=time.time())
+            self.queue.kick()
         except Exception:
-            log_error('Failed to scrobble')
+            log_error('Failed to scrobble {}'.format(title))
 
     def _build_media_info(self, info_tag, media_type):
         info = {
@@ -199,3 +222,4 @@ class BingebasePlayer(xbmc.Player):
         self._last_time = 0
         self._last_heartbeat = 0
         self._seek_pending_at = None
+        self._skipped_source = None

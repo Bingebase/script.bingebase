@@ -2,10 +2,11 @@ import sys
 import time
 
 import xbmc
+import xbmcgui
 
 from resources.lib.utils import (
     get_setting, get_setting_bool, get_sync_interval_hours,
-    log, log_error, notify, reload_addon
+    localize, log, log_error, notify, profile_folder, reload_addon
 )
 
 POLL_INTERVAL = 300  # 5 minutes
@@ -47,6 +48,31 @@ class BingebaseService:
         self._sync_requested = False
         self._last_known_token = ''
         self._start_time = 0
+        self.queue = None
+
+    def _make_queue(self):
+        from resources.lib import api as api_module
+        from resources.lib.scrobble_queue import ScrobbleQueue
+
+        def queue_log(message, error=False):
+            (log_error if error else log)(message)
+
+        self.queue = ScrobbleQueue(profile_folder(), api=self.api, log=queue_log, notify=_queue_notify)
+        api_module.add_success_listener(self._on_api_success)
+        if self.queue.pending():
+            log('{} saved plays waiting to be sent'.format(self.queue.pending()))
+
+    def _on_api_success(self):
+        # Bingebase answered: send what waits, whatever its backoff says.
+        if self.queue and self.queue.pending() and not self.queue.is_paused():
+            self.queue.kick(force=True)
+
+    def _tick_queue(self):
+        if not self.queue or not self.api or self.queue.is_paused():
+            return
+        due = self.queue.next_due()
+        if due is not None and due <= time.time():
+            self.queue.kick()
 
     def in_startup_grace(self):
         return self._start_time > 0 and (time.time() - self._start_time) < LIBRARY_SCAN_TRIGGER_GRACE
@@ -60,6 +86,8 @@ class BingebaseService:
                 self.player.api = self.api
         else:
             self.api = None
+        if self.queue:
+            self.queue.api = self.api
 
     def check_token_changed(self):
         token = get_setting('access_token')
@@ -67,6 +95,9 @@ class BingebaseService:
             log('Token changed, triggering sync')
             self._last_known_token = token
             self.trigger_sync()
+            # Paired again: plays held back by a 401 go out now.
+            if self.queue and self.queue.pending():
+                self.queue.kick(force=True)
 
     def trigger_sync(self):
         self._sync_requested = True
@@ -103,6 +134,7 @@ class BingebaseService:
         self._last_known_token = get_setting('access_token')
         self.monitor = BingebaseMonitor(self)
         self.reload_api()
+        self._make_queue()
 
         if not is_connected():
             log('Not connected — showing authorization dialog')
@@ -112,10 +144,14 @@ class BingebaseService:
             self.reload_api()
 
         if self.api:
-            self.player = BingebasePlayer(self.api)
+            self.player = BingebasePlayer(self.api, self.queue)
         else:
-            self.player = BingebasePlayer(api=None)
+            self.player = BingebasePlayer(api=None, queue=self.queue)
             log('Not connected — scrobbling disabled')
+
+        # Plays saved while Bingebase was out of reach: try them all now.
+        if self.api and self.queue.pending():
+            self.queue.kick(force=True)
 
         if get_setting_bool('sync_on_startup') and self.api:
             self._do_sync()
@@ -123,6 +159,7 @@ class BingebaseService:
         sync_check = 0
         while not self.monitor.abortRequested():
             self.player.update_time()
+            self._tick_queue()
 
             if self._sync_requested:
                 self._sync_requested = False
@@ -138,6 +175,20 @@ class BingebaseService:
                 break
 
         log('Bingebase service stopped')
+
+
+def _queue_notify(kind, entry):
+    if kind == 'auth':
+        # Always shown: without it, plays would wait silently.
+        notify(localize(32050), icon=xbmcgui.NOTIFICATION_WARNING, time=6000)
+        return
+    if not get_setting_bool('scrobble_notify'):
+        return
+    title = entry.get('title') or ''
+    if kind == 'sent' and not entry.get('attempts'):
+        notify(localize(32040).format(title))
+    elif kind == 'saved':
+        notify(localize(32049).format(title))
 
 
 def main():

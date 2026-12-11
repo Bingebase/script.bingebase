@@ -15,6 +15,8 @@
     <setting label="32014" type="slider" id="scrobble_threshold" default="80" range="50,5,95" option="percent" enable="eq(-3,true)"/>
     <setting label="32015" type="bool" id="scrobble_notify" default="true" enable="eq(-4,true)"/>
     <setting label="32016" type="bool" id="now_playing" default="true" enable="eq(-5,true)"/>
+    <setting label="32018" type="lsep"/>
+    <setting label="32017" type="bool" id="skip_media_server_addons" default="false" enable="eq(-7,true)"/>
     <setting type="text" id="device_id" visible="false" default=""/>
   </category>
 
