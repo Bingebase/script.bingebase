@@ -204,29 +204,47 @@ def _queue_notify(kind, entry):
         notify(localize(32049).format(title))
 
 
+def run_action(action):
+    """A settings button (Authorize, Disconnect, Sync now). Returns False for
+    an unknown action."""
+    if action == 'authorize':
+        from resources.lib.auth import start_authorization
+        start_authorization()
+        return True
+
+    if action == 'disconnect':
+        from resources.lib.auth import disconnect
+        disconnect()
+        return True
+
+    if action == 'sync_now':
+        from resources.lib.auth import is_connected
+        if is_connected():
+            from resources.lib.api import BingebaseAPI
+            from resources.lib.sync import do_sync
+            do_sync(BingebaseAPI())
+        else:
+            notify('Not connected to Bingebase')
+        return True
+
+    return False
+
+
+def script_main():
+    """The script entry (default.py): settings.xml's RunScript(script.bingebase,
+    <action>) lands here. Started without an action (Program add-ons), it
+    opens the settings."""
+    if len(sys.argv) > 1 and run_action(sys.argv[1]):
+        return
+    import xbmcaddon
+    xbmcaddon.Addon().openSettings()
+
+
 def main():
-    if len(sys.argv) > 1:
-        action = sys.argv[1]
-
-        if action == 'authorize':
-            from resources.lib.auth import start_authorization
-            start_authorization()
-            return
-
-        if action == 'disconnect':
-            from resources.lib.auth import disconnect
-            disconnect()
-            return
-
-        if action == 'sync_now':
-            from resources.lib.auth import is_connected
-            if is_connected():
-                from resources.lib.api import BingebaseAPI
-                from resources.lib.sync import do_sync
-                do_sync(BingebaseAPI())
-            else:
-                notify('Not connected to Bingebase')
-            return
+    # The service entry (service.py). Before 1.1.1 the settings buttons ran
+    # this file too, with an action; that still works.
+    if len(sys.argv) > 1 and run_action(sys.argv[1]):
+        return
 
     service = BingebaseService()
     service.run()

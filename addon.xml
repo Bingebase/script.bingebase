@@ -4,6 +4,11 @@
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
   <extension point="xbmc.service" library="service.py"/>
+  <!-- The settings buttons call RunScript(script.bingebase, <action>): Kodi 21
+       wants a script extension for that (it logs a deprecation otherwise). -->
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
   <extension point="xbmc.addon.metadata">
     <assets>
       <icon>icon.png</icon>
@@ -20,6 +25,7 @@ v1.1.1
 - Synced watches send their play time in UTC, so Bingebase no longer shows them off by your time zone
 - A play Bingebase cannot take right away (offline, server error) is saved and sent later with the time you watched it
 - New setting: skip plays from Plex, Jellyfin and Emby add-ons (off; for people whose server is connected to Bingebase)
+- Settings buttons no longer log a Kodi deprecation warning
 - Includes everything in 1.1.0 (Now Playing, on by default)
 
 v1.1.0
