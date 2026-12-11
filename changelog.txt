@@ -1,4 +1,4 @@
-v1.1.1 (unreleased)
+v1.1.1 (2026-12-11)
 - Fix the sync interval setting: the menu now shows Off, 6, 12 and 24 hours as text, and a choice made there is the interval used. A value saved before this version keeps the 24 hours it always ran as
 - Synced watches send their play time in UTC, so Bingebase no longer shows them off by your time zone
 - Offline queue: a finished play is saved in the add-on's data folder before it is sent. When Bingebase cannot take it (no network, a server error), it is retried at start, every few minutes after that and right after any call that works, for up to 30 days (at most 200 plays). Each carries the time it finished (watchedAt, UTC). A rejected play is dropped; when Bingebase no longer accepts the connection, saved plays wait until the add-on is authorized again. Live Now Playing events are never saved
