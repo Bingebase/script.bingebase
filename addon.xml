@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.bingebase" name="Bingebase" version="1.1.0" provider-name="Bingebase">
+<addon id="script.bingebase" name="Bingebase" version="1.1.1" provider-name="Bingebase">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -15,6 +15,9 @@
     <summary lang="en_GB">Track movies and TV shows to Bingebase</summary>
     <description lang="en_GB">Automatically scrobble what you watch and sync your watch history between Kodi and Bingebase.</description>
     <news>
+v1.1.1
+- Fix the sync interval setting: the choice (Off, 6, 12 or 24 hours) now shows as text and is the interval used
+
 v1.1.0
 - Now Playing: show what you're watching in Bingebase (start, pause, resume, seek, a 5-minute heartbeat)
 - A stop before the scrobble threshold now saves your position instead of doing nothing

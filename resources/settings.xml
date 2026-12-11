@@ -21,7 +21,7 @@
   <category label="32020">
     <setting label="32021" type="bool" id="sync_on_startup" default="true"/>
     <setting label="32022" type="bool" id="sync_on_library_update" default="true"/>
-    <setting label="32023" type="labelenum" id="sync_interval" default="3" values="32030|32031|32032|32033"/>
+    <setting label="32023" type="labelenum" id="sync_interval" default="32033" lvalues="32030|32031|32032|32033" entries="32030|32031|32032|32033"/>
     <setting label="32024" type="lsep"/>
     <setting label="32025" type="bool" id="sync_kodi_to_bingebase" default="true"/>
     <setting label="32026" type="bool" id="sync_bingebase_to_kodi" default="true"/>

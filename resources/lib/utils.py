@@ -47,18 +47,25 @@ def reload_addon():
     ADDON = xbmcaddon.Addon()
 
 
-# Sync interval mapping: setting index -> hours
+# Sync interval: the stored value -> hours. The setting is a labelenum whose
+# entries are the string ids of its labels ("32030" to "32033"), the same values
+# a choice stored before 1.1.1 (when the labels showed as raw ids). "0" to "3"
+# are the indexes the old default ("3") and older builds stored.
 SYNC_INTERVALS = {
-    0: 0,   # Off
-    1: 6,   # 6 hours
-    2: 12,  # 12 hours
-    3: 24,  # 24 hours
+    '32030': 0,   # Off
+    '32031': 6,   # 6 hours
+    '32032': 12,  # 12 hours
+    '32033': 24,  # 24 hours
+    '0': 0,
+    '1': 6,
+    '2': 12,
+    '3': 24,
 }
 
 
 def get_sync_interval_hours():
-    index = get_setting_int('sync_interval')
-    return SYNC_INTERVALS.get(index, 24)
+    value = (get_setting('sync_interval') or '').strip()
+    return SYNC_INTERVALS.get(value, 24)
 
 
 def jsonrpc(method, params=None):

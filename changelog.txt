@@ -1,3 +1,12 @@
+v1.1.1 (unreleased)
+- Fix the sync interval setting: the choice (Off, 6, 12 or 24 hours) now shows as text and is the interval used; a choice saved before keeps working
+
+v1.1.0 (2026-09-28)
+- Now Playing: show what you're watching in Bingebase (start, pause, resume, seek, a 5-minute heartbeat)
+- A stop before the scrobble threshold now saves your position instead of doing nothing
+- New setting: "Show what I'm watching in Bingebase" (on by default)
+- Scrobbles send your threshold so the server checks it too
+
 v1.0.4 (2026-05-31)
 - Incremental Kodi-to-Bingebase sync (only items played since last sync)
 - Batch large first-sync imports to avoid timeouts on big libraries
