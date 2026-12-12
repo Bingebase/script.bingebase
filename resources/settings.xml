@@ -28,6 +28,7 @@
     <setting label="32025" type="bool" id="sync_kodi_to_bingebase" default="true"/>
     <setting label="32026" type="bool" id="sync_bingebase_to_kodi" default="true"/>
     <setting label="32027" type="action" id="sync_now" action="RunScript(script.bingebase,sync_now)"/>
+    <setting label="32052" type="action" id="full_resync" action="RunScript(script.bingebase,full_resync)"/>
     <setting label="32028" type="lsep" id="last_sync"/>
   </category>
 </settings>

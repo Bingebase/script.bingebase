@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.bingebase" name="Bingebase" version="1.1.1" provider-name="Bingebase">
+<addon id="script.bingebase" name="Bingebase" version="1.2.0" provider-name="Bingebase">
   <requires>
     <import addon="xbmc.python" version="3.0.0"/>
   </requires>
@@ -20,6 +20,11 @@
     <summary lang="en_GB">Track movies and TV shows to Bingebase</summary>
     <description lang="en_GB">Automatically scrobble what you watch and sync your watch history between Kodi and Bingebase.</description>
     <news>
+v1.2.0
+- New button "Send everything again" (Settings, Sync): sends every watched movie and episode to Bingebase again and reads your Bingebase history again, without authorizing again
+- After a sync, Kodi shows how many items Bingebase could not match; their names are on bingebase.com/integrations/kodi
+- Requests carry the add-on's version
+
 v1.1.1
 - Fix the sync interval setting: the menu shows Off, 6, 12 and 24 hours as text, and a choice made there is the interval used
 - Synced watches send their play time in UTC, so Bingebase no longer shows them off by your time zone

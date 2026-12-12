@@ -49,6 +49,10 @@ Copy or symlink the `script.bingebase` folder into your Kodi addons directory:
 - Sync on library update
 - Scheduled sync interval (off / 6h / 12h / 24h)
 - Sync direction: Kodi to Bingebase, Bingebase to Kodi, or both
+- Sync now
+- Send everything again: a full sync without authorizing again (nothing is added twice)
+
+After a sync, Kodi shows how many items Bingebase could not match. Their names are on [bingebase.com/integrations/kodi](https://bingebase.com/integrations/kodi).
 
 ## About Bingebase
 

@@ -6,7 +6,7 @@ from urllib.error import URLError, HTTPError
 import xbmc
 import xbmcgui
 
-from resources.lib.utils import get_setting, set_setting, log, log_error, notify, BASE_URL
+from resources.lib.utils import get_setting, set_setting, log, log_error, notify, user_agent, BASE_URL
 
 DEVICE_CODE_URL = '{}/api/v1/kodi/device/code'.format(BASE_URL)
 DEVICE_TOKEN_URL = '{}/api/v1/kodi/device/token'.format(BASE_URL)
@@ -22,7 +22,7 @@ def start_authorization():
     try:
         req = Request(DEVICE_CODE_URL, data=b'', headers={
             'Content-Type': 'application/json',
-            'User-Agent': 'Kodi/script.bingebase',
+            'User-Agent': user_agent(),
         })
         response = urlopen(req, timeout=15)
         data = json.loads(response.read().decode('utf-8'))
@@ -88,7 +88,7 @@ def _poll_for_token(device_code):
         body = json.dumps({'device_code': device_code}).encode('utf-8')
         req = Request(DEVICE_TOKEN_URL, data=body, headers={
             'Content-Type': 'application/json',
-            'User-Agent': 'Kodi/script.bingebase',
+            'User-Agent': user_agent(),
         })
         response = urlopen(req, timeout=10)
         data = json.loads(response.read().decode('utf-8'))

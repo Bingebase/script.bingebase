@@ -41,7 +41,7 @@ STABLE_REPO_ZIP = 'repository.bingebase.zip'
 
 # Never inside a zip Kodi installs (the official repository's checker rejects
 # or warns about these).
-FORBIDDEN_PARTS = ('.git', '.github', '__pycache__', '.DS_Store', 'tools',
+FORBIDDEN_PARTS = ('.git', '.github', '__pycache__', '.DS_Store', 'tools', 'tests',
                    'SUBMISSION.md', '.gitignore', '.gitattributes', REPO_ID)
 
 

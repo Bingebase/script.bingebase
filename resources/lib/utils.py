@@ -26,6 +26,17 @@ def _base_url():
 BASE_URL = _base_url()
 
 
+def user_agent():
+    """Sent on every call to Bingebase: the add-on's version and Kodi's, so a
+    report can be traced to a version. It still starts with
+    "Kodi/script.bingebase", the whole value before 1.2.0."""
+    version = ADDON.getAddonInfo('version') or '0'
+    kodi = (xbmc.getInfoLabel('System.BuildVersion') or '').split(' ')[0]
+    if kodi:
+        return 'Kodi/script.bingebase {} (Kodi {})'.format(version, kodi)
+    return 'Kodi/script.bingebase {}'.format(version)
+
+
 def get_setting(setting_id):
     return ADDON.getSetting(setting_id)
 

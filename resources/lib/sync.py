@@ -8,8 +8,11 @@ IMPORT_CHUNK_SIZE = 500
 
 from resources.lib.utils import (
     get_setting, get_setting_bool, set_setting, jsonrpc,
-    get_show_uniqueids_by_tvshowid, log_error, notify
+    get_show_uniqueids_by_tvshowid, localize, log, log_error, notify
 )
+
+# Where Bingebase lists the titles it could not match, by name.
+UNMATCHED_PAGE = 'bingebase.com/integrations/kodi'
 
 
 def _to_kodi_datetime(iso_string):
@@ -142,7 +145,29 @@ def _chunk(items, size):
         yield items[i:i + size]
 
 
-def import_kodi_to_bingebase(api, since=None):
+def count_unmatched(answer):
+    """How many items of one import request Bingebase found no title for.
+    The answer carries unmatched: {movies, episodes} (items without a title)
+    and errors, one line per item that was not taken: those and the ones that
+    failed. The larger of the two is the count the Kodi page lists. An answer
+    without either (an older server, an empty body) counts as none."""
+    if not isinstance(answer, dict):
+        return 0
+    counted = 0
+    unmatched = answer.get('unmatched')
+    if isinstance(unmatched, dict):
+        for kind in ('movies', 'episodes'):
+            value = unmatched.get(kind)
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                counted += value
+    errors = answer.get('errors')
+    listed = len(errors) if isinstance(errors, list) else 0
+    return max(counted, listed)
+
+
+def import_kodi_to_bingebase(api, since=None, progress=None):
+    """Sends Kodi's watched movies and episodes (all of them without since).
+    Returns (movies sent, episodes sent, not matched on Bingebase)."""
     movies = get_watched_movies(since)
     episodes = get_watched_episodes(since)
 
@@ -151,14 +176,23 @@ def import_kodi_to_bingebase(api, since=None):
     formatted_episodes = [_format_episode_for_import(e, show_uids_cache) for e in episodes]
 
     if not formatted_movies and not formatted_episodes:
-        return 0, 0
+        return 0, 0, 0
 
+    total = len(formatted_movies) + len(formatted_episodes)
+    sent = 0
+    unmatched = 0
     for batch in _chunk(formatted_movies, IMPORT_CHUNK_SIZE):
-        api.import_history(batch, [])
+        unmatched += count_unmatched(api.import_history(batch, []))
+        sent += len(batch)
+        if progress:
+            progress(sent, total)
     for batch in _chunk(formatted_episodes, IMPORT_CHUNK_SIZE):
-        api.import_history([], batch)
+        unmatched += count_unmatched(api.import_history([], batch))
+        sent += len(batch)
+        if progress:
+            progress(sent, total)
 
-    return len(formatted_movies), len(formatted_episodes)
+    return len(formatted_movies), len(formatted_episodes), unmatched
 
 
 def _extract_uniqueids(item):
@@ -232,29 +266,55 @@ def export_bingebase_to_kodi(api, since=None):
     return marked_count
 
 
-def do_sync(api):
+def do_sync(api, full=False, progress=None):
+    """One sync in the directions the settings allow. full=True ignores the
+    time of the last sync: every watched item in Kodi is sent again and every
+    Bingebase watch is read again, without pairing again. Bingebase keeps one
+    watch per item for a sync, so a full run adds no duplicates.
+
+    Returns a summary dict (movies, episodes, unmatched, marked), or None when
+    the sync failed."""
     try:
         # Snapshot last-sync BEFORE either direction runs so import and export
         # see the same cutoff. Saved only on full success below.
-        last_sync = _get_last_sync_timestamp()
+        last_sync = None if full else _get_last_sync_timestamp()
+        summary = {'movies': 0, 'episodes': 0, 'unmatched': 0, 'marked': 0}
 
         if get_setting_bool('sync_kodi_to_bingebase'):
-            movies, episodes = import_kodi_to_bingebase(api, since=last_sync)
+            movies, episodes, unmatched = import_kodi_to_bingebase(api, since=last_sync, progress=progress)
+            summary.update(movies=movies, episodes=episodes, unmatched=unmatched)
             if movies or episodes:
                 notify('Kodi -> Bingebase: {} movies, {} episodes'.format(movies, episodes))
+            if unmatched:
+                # Counts only: titles never go to the log.
+                log('Sync: {} items not matched on Bingebase'.format(unmatched))
+                notify(localize(32051).format(unmatched, UNMATCHED_PAGE), time=8000)
 
         if get_setting_bool('sync_bingebase_to_kodi'):
             marked = export_bingebase_to_kodi(api, since=last_sync)
+            summary['marked'] = marked
             if marked:
                 notify('Bingebase -> Kodi: marked {}'.format(marked))
 
         _save_last_sync_timestamp()
+        return summary
 
     except Exception as e:
         log_error('Sync failed: {}: {}'.format(type(e).__name__, e))
         log_error(traceback.format_exc())
         import xbmcgui
         notify('Sync failed', icon=xbmcgui.NOTIFICATION_ERROR)
+        return None
+
+
+def full_summary_lines(summary):
+    """The lines of the dialog that ends "Send everything again"."""
+    lines = [localize(32056).format(summary['movies'], summary['episodes'])]
+    if summary['unmatched']:
+        lines.append(localize(32051).format(summary['unmatched'], UNMATCHED_PAGE))
+    if summary['marked']:
+        lines.append(localize(32057).format(summary['marked']))
+    return lines
 
 
 def _get_last_sync_timestamp():

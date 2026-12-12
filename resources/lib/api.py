@@ -5,7 +5,7 @@ from urllib.request import Request, urlopen
 from urllib.parse import urlencode
 from urllib.error import URLError, HTTPError
 
-from resources.lib.utils import get_setting, log, log_error, BASE_URL
+from resources.lib.utils import get_setting, log, log_error, user_agent, BASE_URL
 
 # Retry transient failures (network, 5xx). Import endpoint is idempotent
 # server-side via total_watch_count dedup, so partial-progress retries
@@ -17,7 +17,7 @@ BACKOFF_SECONDS = (2, 5, 10)
 SCROBBLE_TIMEOUT = 20
 HEADERS = {
     'Content-Type': 'application/json',
-    'User-Agent': 'Kodi/script.bingebase',
+    'User-Agent': user_agent(),
 }
 
 # Called after any call Bingebase answered with success: proof the server is

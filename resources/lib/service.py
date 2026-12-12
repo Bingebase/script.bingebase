@@ -205,7 +205,8 @@ def _queue_notify(kind, entry):
 
 
 def run_action(action):
-    """A settings button (Authorize, Disconnect, Sync now). Returns False for
+    """A settings button (Authorize, Disconnect, Sync now, Send everything
+    again). Returns False for
     an unknown action."""
     if action == 'authorize':
         from resources.lib.auth import start_authorization
@@ -227,7 +228,41 @@ def run_action(action):
             notify('Not connected to Bingebase')
         return True
 
+    if action == 'full_resync':
+        full_resync()
+        return True
+
     return False
+
+
+def full_resync():
+    """Settings button "Send everything again": one full sync on the
+    connection the add-on already has. Asks first, shows progress in the
+    corner, ends with the counts."""
+    import xbmcgui
+    from resources.lib.auth import is_connected
+    if not is_connected():
+        notify('Not connected to Bingebase')
+        return
+    dialog = xbmcgui.Dialog()
+    if not dialog.yesno(localize(32052), localize(32053)):
+        return
+
+    from resources.lib.api import BingebaseAPI
+    from resources.lib.sync import do_sync, full_summary_lines
+    bar = xbmcgui.DialogProgressBG()
+    bar.create(localize(32052), localize(32054))
+
+    def progress(sent, total):
+        bar.update(int(sent * 100 / total) if total else 100, localize(32052),
+                   localize(32055).format(sent, total))
+
+    try:
+        summary = do_sync(BingebaseAPI(), full=True, progress=progress)
+    finally:
+        bar.close()
+    if summary is not None:
+        dialog.ok(localize(32052), '[CR]'.join(full_summary_lines(summary)))
 
 
 def script_main():
