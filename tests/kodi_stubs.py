@@ -33,13 +33,23 @@ class _Dialog:
         NOTIFICATIONS.append(message)
 
 
+class _Player:
+    """xbmc.Player's callbacks do nothing until a subclass overrides them."""
+
+    def onPlayBackStarted(self):
+        pass
+
+    def onAVStarted(self):
+        pass
+
+
 def install():
     xbmc = types.ModuleType('xbmc')
     xbmc.LOGINFO, xbmc.LOGERROR = 1, 4
     xbmc.log = lambda message, level=1: None
     xbmc.getInfoLabel = lambda label: BUILD_VERSION[0]
     xbmc.executeJSONRPC = lambda request: '{"result": {}}'
-    xbmc.Player = type('Player', (object,), {})
+    xbmc.Player = _Player
     xbmcaddon = types.ModuleType('xbmcaddon')
     xbmcaddon.Addon = _Addon
     xbmcgui = types.ModuleType('xbmcgui')

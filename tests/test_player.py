@@ -23,8 +23,9 @@ class InlineThread:
 
 
 class FakeTag:
-    def __init__(self, media_type='movie', title='Heat', ids=None):
+    def __init__(self, media_type='movie', title='Heat', ids=None, year=1995, db_id=0):
         self.media_type, self.title, self.ids = media_type, title, {'tmdb': '949'} if ids is None else ids
+        self.year, self.db_id = year, db_id
 
     def getMediaType(self):
         return self.media_type
@@ -33,7 +34,7 @@ class FakeTag:
         return self.title
 
     def getYear(self):
-        return 1995
+        return self.year
 
     def getUniqueID(self, key):
         return self.ids.get(key, '')
@@ -48,7 +49,7 @@ class FakeTag:
         return 2
 
     def getDbId(self):
-        return 0
+        return self.db_id
 
 
 class FakeAPI:
@@ -76,9 +77,13 @@ class Player(player_module.BingebasePlayer):
     tag = FakeTag()
     total = 6000
     position = 0
+    file = '/films/heat.mkv'
 
     def getVideoInfoTag(self):
         return self.tag
+
+    def getPlayingFile(self):
+        return self.file
 
     def getTotalTime(self):
         return self.total
@@ -100,6 +105,7 @@ class PlayerTestCase(unittest.TestCase):
         self.api, self.queue = FakeAPI(), FakeQueue()
         self.player = Player(self.api, self.queue)
         self.player.tag, self.player.total, self.player.position = FakeTag(), 6000, 0
+        self.player.file = '/films/heat.mkv'
 
     def tearDown(self):
         player_module.threading.Thread = self._thread
@@ -237,6 +243,121 @@ class PlaysThatEndWithoutAStop(PlayerTestCase):
         self.player.onAVStarted()
         self.assertEqual(self.events(), ['start', 'start'])
         self.assertEqual(self.queue.plays, [])
+
+
+class AVideoStartedOverAnother(PlayerTestCase):
+    """Kodi 21's callbacks when Player.Open starts a video over a playing one
+    (seen in a real Kodi 21.3, 2026-12-12): no stop for the first, then a
+    resume and a start that already read the new video (its file, its tag,
+    its time 0), then its AV start."""
+
+    def start_ronin_over_heat(self):
+        self.player.tag = FakeTag(title='Ronin', ids={'tmdb': '8195'})
+        self.player.file = '/films/ronin.mkv'
+        self.player.position = 0
+        self.player.update_time()      # a service tick while Ronin loads
+        self.player.onPlayBackResumed()
+        self.player.onPlayBackStarted()
+        self.player.onAVStarted()
+
+    def test_the_first_is_closed_at_its_own_position_and_gets_no_resume(self):
+        self.player.onAVStarted()
+        self.at(600)
+        self.start_ronin_over_heat()
+
+        self.assertEqual(self.events(), ['start', 'stop', 'start'])
+        self.assertEqual([event['title'] for event in self.api.events], ['Heat', 'Heat', 'Ronin'])
+        self.assertEqual(self.api.events[1]['progress']['time'], 600)
+
+    def test_the_first_past_the_threshold_is_saved_as_a_play(self):
+        self.player.onAVStarted()
+        self.at(5400)
+        self.start_ronin_over_heat()
+
+        self.assertEqual([(play['title'], play['event'], play['progress']['time'])
+                          for play in self.queue.plays], [('Heat', 'stop', 5400)])
+        self.assertEqual(self.events(), ['start', 'start'])
+
+    def test_a_pause_of_the_new_video_is_not_sent_for_the_first(self):
+        self.player.onAVStarted()
+        self.at(600)
+        self.player.tag, self.player.file, self.player.position = FakeTag(title='Ronin', ids={'tmdb': '8195'}), '/films/ronin.mkv', 0
+        self.player.onPlayBackPaused()
+        self.player.onPlayBackStarted()
+        self.assertEqual(self.events(), ['start', 'stop'])
+        self.assertEqual(self.api.events[1]['progress']['time'], 600)
+
+    def test_a_switch_seen_half_way_is_the_new_video(self):
+        # Kodi changes the file and the tag at different moments.
+        self.player.onAVStarted()
+        self.at(600)
+        self.player.file, self.player.position = '/films/ronin.mkv', 0
+        self.player.update_time()
+        self.player.onPlayBackResumed()
+        self.player.tag = FakeTag(title='Ronin', ids={'tmdb': '8195'})
+        self.player.onPlayBackStarted()
+        self.player.onAVStarted()
+        self.assertEqual(self.events(), ['start', 'stop', 'start'])
+        self.assertEqual(self.api.events[1]['progress']['time'], 600)
+
+    def test_a_resume_keeps_the_position_of_the_pause(self):
+        # The resume before the new video's start may still read the first
+        # video's file and tag, but already the new time.
+        self.player.onAVStarted()
+        self.at(600)
+        self.player.onPlayBackPaused()
+        self.player.position = 0
+        self.player.onPlayBackResumed()
+        self.player.onPlayBackStarted()
+        self.assertEqual(self.events(), ['start', 'pause', 'resume', 'stop'])
+        self.assertEqual([event['progress']['time'] for event in self.api.events], [0, 600, 600, 600])
+
+    def test_the_same_video_opened_again_is_closed_and_started_again(self):
+        self.player.onAVStarted()
+        self.at(600)
+        self.player.position = 0
+        self.player.onPlayBackStarted()
+        self.player.onAVStarted()
+        self.assertEqual(self.events(), ['start', 'stop', 'start'])
+        self.assertEqual(self.api.events[1]['progress']['time'], 600)
+
+    def test_a_negative_start_time_is_sent_as_zero(self):
+        self.player.position = -0.1
+        self.player.onAVStarted()
+        self.assertEqual(self.api.events[0]['progress'], {'time': 0, 'percent': 0.0})
+
+
+class AddOnStreams(PlayerTestCase):
+    """Plays a video add-on resolves with a title and no library entry
+    (seen in a real Kodi 21.3, 2026-12-12: year 0, database id -1)."""
+
+    def setUp(self):
+        super().setUp()
+        self.library_calls = []
+        self._show_ids = player_module.get_show_uniqueids
+        player_module.get_show_uniqueids = lambda db_id: self.library_calls.append(db_id) or {'tmdb': '1396'}
+
+    def tearDown(self):
+        player_module.get_show_uniqueids = self._show_ids
+        super().tearDown()
+
+    def test_no_year_is_sent_as_none(self):
+        self.player.tag = FakeTag(media_type='episode', ids={}, year=0, db_id=-1)
+        self.player.onAVStarted()
+        self.assertIsNone(self.api.events[0]['year'])
+
+    def test_an_episode_outside_the_library_asks_the_library_nothing(self):
+        self.player.tag = FakeTag(media_type='episode', ids={}, year=0, db_id=-1)
+        self.player.onAVStarted()
+        self.assertEqual(self.library_calls, [])
+        self.assertEqual(self.api.events[0]['showUniqueIds'], {'tmdb': '', 'tvdb': '', 'imdb': ''})
+
+    def test_a_library_episode_still_sends_its_shows_ids(self):
+        self.player.tag = FakeTag(media_type='episode', db_id=7)
+        self.player.onAVStarted()
+        self.assertEqual(self.library_calls, [7])
+        self.assertEqual(self.api.events[0]['showUniqueIds']['tmdb'], '1396')
+        self.assertEqual(self.api.events[0]['year'], 1995)
 
 
 if __name__ == '__main__':

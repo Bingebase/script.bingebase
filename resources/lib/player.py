@@ -39,6 +39,20 @@ class BingebasePlayer(xbmc.Player):
         # Set when "Skip plays from Plex, Jellyfin and Emby add-ons" is on
         # and this play comes from one of them: nothing is sent for it.
         self._skipped_source = None
+        # The tracked play's file and tag, to tell its callbacks from those
+        # of a video started over it.
+        self._file = None
+        self._tag_key = None
+
+    def onPlayBackStarted(self):
+        # Kodi starts another video while the tracked one plays (Player.Open,
+        # a list): it sends no stop for the first. Kodi 21 sends this start
+        # (and a resume just before it) once the new video is loading, so the
+        # first is closed here, at the position it had reached, before any
+        # time of the new video is read as its own.
+        if self._playing and self._media_info is not None:
+            self._handle_scrobble('stop', self._last_time)
+            self._reset()
 
     def onAVStarted(self):
         if not get_setting_bool('scrobble_enabled'):
@@ -73,7 +87,8 @@ class BingebasePlayer(xbmc.Player):
                 return
 
             self._total_time = self.getTotalTime()
-            self._last_time = self.getTime()
+            self._last_time = max(0, self.getTime())
+            self._file, self._tag_key = self._now_playing()
             self._media_info = media_info
             self._playing = True
             self._paused = False
@@ -108,13 +123,19 @@ class BingebasePlayer(xbmc.Player):
         self._reset()
 
     def onPlayBackPaused(self):
+        if self._other_video():
+            return
         self._update_time()
         if self._playing:
             self._paused = True
             self._send_live('pause')
 
     def onPlayBackResumed(self):
-        self._update_time()
+        # Kodi 21 starts a video opened over another one with a resume, before
+        # its start: that resume is the new video's, not ours. The position is
+        # the one kept at the pause (reading it here could read the new video).
+        if self._other_video():
+            return
         if self._playing:
             self._paused = False
             self._send_live('resume')
@@ -149,10 +170,36 @@ class BingebasePlayer(xbmc.Player):
                     self._media_info.get('mediaType'), self._media_info.get('title'), name, reason))
 
     def _update_time(self):
+        if self._other_video():
+            # Another video is loading: its time is not this play's.
+            return
         try:
-            self._last_time = self.getTime()
+            self._last_time = max(0, self.getTime())
         except RuntimeError:
             pass
+
+    def _now_playing(self):
+        """The playing file and a key of its tag (no JSON-RPC); (None, None)
+        when Kodi plays nothing."""
+        try:
+            tag = self.getVideoInfoTag()
+            key = (tag.getMediaType(), tag.getDbId(), tag.getTitle(), tag.getTVShowTitle(),
+                   tag.getSeason(), tag.getEpisode(), tag.getUniqueID('tmdb'),
+                   tag.getUniqueID('imdb'), tag.getUniqueID('tvdb'))
+            return self.getPlayingFile(), key
+        except RuntimeError:
+            return None, None
+
+    def _other_video(self):
+        """True when Kodi already reads another video than the tracked play:
+        its file or its tag differ (during a switch Kodi does not change both
+        at the same moment)."""
+        if not self._playing or self._file is None:
+            return False
+        playing_file, key = self._now_playing()
+        if playing_file is None:
+            return False
+        return playing_file != self._file or key != self._tag_key
 
     def _now_playing_enabled(self):
         return self.api is not None and get_setting_bool('now_playing')
@@ -226,7 +273,9 @@ class BingebasePlayer(xbmc.Player):
         info = {
             'mediaType': media_type,
             'title': info_tag.getTitle(),
-            'year': info_tag.getYear(),
+            # 0 is Kodi's "no year" (add-on streams): sent as none, or
+            # Bingebase would look for a title from the year 0.
+            'year': info_tag.getYear() or None,
             'uniqueIds': {
                 'tmdb': info_tag.getUniqueID('tmdb'),
                 'tvdb': info_tag.getUniqueID('tvdb'),
@@ -239,8 +288,10 @@ class BingebasePlayer(xbmc.Player):
             info['season'] = info_tag.getSeason()
             info['episode'] = info_tag.getEpisode()
 
-            # Get show-level IDs from parent TV show
-            show_uids = get_show_uniqueids(info_tag.getDbId())
+            # Get show-level IDs from parent TV show (only a library episode
+            # has one: an add-on stream's id is -1).
+            db_id = info_tag.getDbId()
+            show_uids = get_show_uniqueids(db_id) if db_id and db_id > 0 else {}
             info['showUniqueIds'] = {
                 'tmdb': show_uids.get('tmdb', ''),
                 'tvdb': show_uids.get('tvdb', ''),
@@ -258,3 +309,5 @@ class BingebasePlayer(xbmc.Player):
         self._last_heartbeat = 0
         self._seek_pending_at = None
         self._skipped_source = None
+        self._file = None
+        self._tag_key = None
