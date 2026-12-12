@@ -195,3 +195,7 @@ msgstr ""
 msgctxt "#32057"
 msgid "Marked watched in Kodi: {0}"
 msgstr ""
+
+msgctxt "#32058"
+msgid "Sync sent. Results appear on the Bingebase Kodi page"
+msgstr ""

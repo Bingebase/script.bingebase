@@ -9,6 +9,7 @@ STRINGS = {
     32051: '{0} not matched on Bingebase. See {1}',
     32056: 'Sent to Bingebase: {0} movies, {1} episodes',
     32057: 'Marked watched in Kodi: {0}',
+    32058: 'Sync sent. Results appear on the Bingebase Kodi page',
 }
 INFO = {'version': '1.2.0', 'id': 'script.bingebase', 'name': 'Bingebase', 'profile': '/tmp/none'}
 BUILD_VERSION = ['21.2 (21.2.0) Git:20250115-abc']
@@ -33,6 +34,11 @@ class _Dialog:
         NOTIFICATIONS.append(message)
 
 
+class _Monitor:
+    def waitForAbort(self, timeout=None):
+        return False
+
+
 class _Player:
     """xbmc.Player's callbacks do nothing until a subclass overrides them."""
 
@@ -50,6 +56,7 @@ def install():
     xbmc.getInfoLabel = lambda label: BUILD_VERSION[0]
     xbmc.executeJSONRPC = lambda request: '{"result": {}}'
     xbmc.Player = _Player
+    xbmc.Monitor = _Monitor
     xbmcaddon = types.ModuleType('xbmcaddon')
     xbmcaddon.Addon = _Addon
     xbmcgui = types.ModuleType('xbmcgui')

@@ -2,7 +2,7 @@ import json
 import time
 from http.client import HTTPException
 from urllib.request import Request, urlopen
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 from urllib.error import URLError, HTTPError
 
 from resources.lib.utils import get_setting, log, log_error, user_agent, BASE_URL
@@ -20,6 +20,8 @@ BACKOFF_SECONDS = (2, 5, 10)
 NO_RETRY_CODES = (524,)
 # One scrobble try; a failed one waits in the scrobble queue instead.
 SCROBBLE_TIMEOUT = 20
+# One try at an import batch's status; a sync asks a few times at most.
+STATUS_TIMEOUT = 10
 HEADERS = {
     'Content-Type': 'application/json',
     'User-Agent': user_agent(),
@@ -119,6 +121,23 @@ class BingebaseAPI:
         url = '{}/api/v1/kodi/import'.format(BASE_URL)
         payload = {'movies': movies, 'episodes': episodes}
         return self._request(url, data=payload)
+
+    def import_status(self, batch_id):
+        """How an import batch Bingebase took stands (GET
+        /api/v1/kodi/import/<batch_id>): state and counts, no titles. One try;
+        None on any failure, and the sync then points to the Bingebase Kodi
+        page instead of waiting."""
+        url = '{}/api/v1/kodi/import/{}'.format(BASE_URL, quote(str(batch_id), safe=''))
+        headers = dict(HEADERS)
+        if self.token:
+            headers['Authorization'] = 'Bearer {}'.format(self.token)
+        try:
+            response = urlopen(Request(url, headers=headers), timeout=STATUS_TIMEOUT)
+            body = response.read().decode('utf-8')
+            return json.loads(body) if body else None
+        except (HTTPError, URLError, OSError, HTTPException, ValueError) as e:
+            log_error('Import status failed: {}'.format(e))
+            return None
 
     def export_history(self, since=None):
         url = '{}/api/v1/kodi/export'.format(BASE_URL)

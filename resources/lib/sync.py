@@ -14,6 +14,25 @@ from resources.lib.utils import (
 # Where Bingebase lists the titles it could not match, by name.
 UNMATCHED_PAGE = 'bingebase.com/integrations/kodi'
 
+# Bingebase takes an import at once and works through it in the background; its
+# answer then carries a batch_id. The waits (seconds) between asking how the
+# batches of a sync stand, and a bound on the whole wait including the asking.
+STATUS_WAITS = (2, 3, 5, 5, 5, 5)
+STATUS_MAX_SECONDS = 30
+# A batch Bingebase is still working on.
+IN_FLIGHT = ('queued', 'running')
+
+
+def _wait(seconds):
+    """Waits in the sync's own thread (the service loop or a settings
+    button's script, never Kodi's UI thread) without holding up Kodi's
+    shutdown. True when Kodi is closing."""
+    import xbmc
+    return xbmc.Monitor().waitForAbort(seconds)
+
+
+_clock = time.monotonic
+
 
 def _to_kodi_datetime(iso_string):
     """Convert ISO 8601 (e.g. '2025-08-08T18:53:08Z') to Kodi format in
@@ -162,12 +181,59 @@ def count_unmatched(answer):
                 counted += value
     errors = answer.get('errors')
     listed = len(errors) if isinstance(errors, list) else 0
+    # The status call gives the number of those lines, without their titles.
+    error_count = answer.get('error_count')
+    if isinstance(error_count, int) and not isinstance(error_count, bool) and error_count > listed:
+        listed = error_count
     return max(counted, listed)
+
+
+def _batch_id(answer):
+    """The batch an import answer was taken as, or None (an older server
+    that did the work in the request and answered with the counts)."""
+    if isinstance(answer, dict) and answer.get('queued') is True:
+        batch_id = answer.get('batch_id')
+        if isinstance(batch_id, str) and batch_id:
+            return batch_id
+    return None
+
+
+def wait_for_batches(api, batch_ids, waits=STATUS_WAITS):
+    """Asks Bingebase how the batches of one sync stand, with short waits,
+    until all are done or the waits run out. Returns (not matched in the done
+    batches, whether all of them are done). A batch that failed, was
+    cancelled, or could not be asked about is not done."""
+    pending = list(dict.fromkeys(batch_ids))
+    unmatched = 0
+    complete = True
+    started = _clock()
+    for seconds in waits:
+        if not pending or _clock() - started + seconds > STATUS_MAX_SECONDS:
+            break
+        if _wait(seconds):
+            break
+        still = []
+        for batch_id in pending:
+            status = api.import_status(batch_id)
+            state = status.get('state') if isinstance(status, dict) else None
+            if state == 'done':
+                unmatched += count_unmatched(status)
+            elif state in IN_FLIGHT:
+                still.append(batch_id)
+            else:
+                log('Sync: a batch ended {} on Bingebase'.format(state or 'unknown'))
+                complete = False
+        pending = still
+    return unmatched, complete and not pending
 
 
 def import_kodi_to_bingebase(api, since=None, progress=None):
     """Sends Kodi's watched movies and episodes (all of them without since).
-    Returns (movies sent, episodes sent, not matched on Bingebase)."""
+    Returns (movies sent, episodes sent, not matched on Bingebase, whether
+    Bingebase was still working on some of them when the add-on stopped
+    waiting). The not-matched count is summed over every batch of the sync:
+    from the answers of an older server, from the status call when the answer
+    carries a batch_id."""
     movies = get_watched_movies(since)
     episodes = get_watched_episodes(since)
 
@@ -176,23 +242,38 @@ def import_kodi_to_bingebase(api, since=None, progress=None):
     formatted_episodes = [_format_episode_for_import(e, show_uids_cache) for e in episodes]
 
     if not formatted_movies and not formatted_episodes:
-        return 0, 0, 0
+        return 0, 0, 0, False
 
     total = len(formatted_movies) + len(formatted_episodes)
     sent = 0
     unmatched = 0
+    batch_ids = []
+
+    def take(answer):
+        batch_id = _batch_id(answer)
+        if batch_id:
+            batch_ids.append(batch_id)
+            return 0
+        return count_unmatched(answer)
+
     for batch in _chunk(formatted_movies, IMPORT_CHUNK_SIZE):
-        unmatched += count_unmatched(api.import_history(batch, []))
+        unmatched += take(api.import_history(batch, []))
         sent += len(batch)
         if progress:
             progress(sent, total)
     for batch in _chunk(formatted_episodes, IMPORT_CHUNK_SIZE):
-        unmatched += count_unmatched(api.import_history([], batch))
+        unmatched += take(api.import_history([], batch))
         sent += len(batch)
         if progress:
             progress(sent, total)
 
-    return len(formatted_movies), len(formatted_episodes), unmatched
+    pending = False
+    if batch_ids:
+        counted, complete = wait_for_batches(api, batch_ids)
+        unmatched += counted
+        pending = not complete
+
+    return len(formatted_movies), len(formatted_episodes), unmatched, pending
 
 
 def _extract_uniqueids(item):
@@ -272,20 +353,24 @@ def do_sync(api, full=False, progress=None):
     Bingebase watch is read again, without pairing again. Bingebase keeps one
     watch per item for a sync, so a full run adds no duplicates.
 
-    Returns a summary dict (movies, episodes, unmatched, marked), or None when
-    the sync failed."""
+    Returns a summary dict (movies, episodes, unmatched, pending, marked), or
+    None when the sync failed. pending: Bingebase was still working on what
+    was sent when the add-on stopped waiting."""
     try:
         # Snapshot last-sync BEFORE either direction runs so import and export
         # see the same cutoff. Saved only on full success below.
         last_sync = None if full else _get_last_sync_timestamp()
-        summary = {'movies': 0, 'episodes': 0, 'unmatched': 0, 'marked': 0}
+        summary = {'movies': 0, 'episodes': 0, 'unmatched': 0, 'pending': False, 'marked': 0}
 
         if get_setting_bool('sync_kodi_to_bingebase'):
-            movies, episodes, unmatched = import_kodi_to_bingebase(api, since=last_sync, progress=progress)
-            summary.update(movies=movies, episodes=episodes, unmatched=unmatched)
+            movies, episodes, unmatched, pending = import_kodi_to_bingebase(api, since=last_sync, progress=progress)
+            summary.update(movies=movies, episodes=episodes, unmatched=unmatched, pending=pending)
             if movies or episodes:
                 notify('Kodi -> Bingebase: {} movies, {} episodes'.format(movies, episodes))
-            if unmatched:
+            if pending:
+                log('Sync: Bingebase is still working on the items sent')
+                notify(localize(32058), time=8000)
+            elif unmatched:
                 # Counts only: titles never go to the log.
                 log('Sync: {} items not matched on Bingebase'.format(unmatched))
                 notify(localize(32051).format(unmatched, UNMATCHED_PAGE), time=8000)
@@ -310,7 +395,9 @@ def do_sync(api, full=False, progress=None):
 def full_summary_lines(summary):
     """The lines of the dialog that ends "Send everything again"."""
     lines = [localize(32056).format(summary['movies'], summary['episodes'])]
-    if summary['unmatched']:
+    if summary.get('pending'):
+        lines.append(localize(32058))
+    elif summary['unmatched']:
         lines.append(localize(32051).format(summary['unmatched'], UNMATCHED_PAGE))
     if summary['marked']:
         lines.append(localize(32057).format(summary['marked']))

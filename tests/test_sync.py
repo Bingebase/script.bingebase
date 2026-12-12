@@ -13,10 +13,17 @@ from resources.lib import sync, utils  # noqa: E402
 
 
 class FakeAPI:
-    def __init__(self, answers=None):
+    def __init__(self, answers=None, statuses=None):
         self.answers = list(answers or [])
+        self.statuses = {key: list(value) for key, value in (statuses or {}).items()}
+        self.asked = []
         self.imports = []
         self.export_since = []
+
+    def import_status(self, batch_id):
+        self.asked.append(batch_id)
+        answers = self.statuses.get(batch_id) or [None]
+        return answers.pop(0) if len(answers) > 1 else answers[0]
 
     def import_history(self, movies, episodes):
         self.imports.append((len(movies), len(episodes)))
@@ -61,7 +68,7 @@ class DoSyncTest(SyncTestCase):
         summary = sync.do_sync(api)
         self.assertEqual(self.since_seen, ['2026-12-01T00:00:00Z'])
         self.assertEqual(api.export_since, ['2026-12-01T00:00:00Z'])
-        self.assertEqual(summary, {'movies': 3, 'episodes': 0, 'unmatched': 0, 'marked': 0})
+        self.assertEqual(summary, {'movies': 3, 'episodes': 0, 'unmatched': 0, 'pending': False, 'marked': 0})
         self.assertFalse([n for n in kodi_stubs.NOTIFICATIONS if 'not matched' in n])
 
     def test_a_full_sync_ignores_the_last_sync_time_and_keeps_the_connection(self):
@@ -108,6 +115,105 @@ class DoSyncTest(SyncTestCase):
                          ['Sent to Bingebase: 4 movies, 9 episodes',
                           '2 not matched on Bingebase. See bingebase.com/integrations/kodi',
                           'Marked watched in Kodi: 7'])
+
+
+def queued(batch_id):
+    return {'imported': {'movies': 0, 'episodes': 0}, 'skipped': {'movies': 0, 'episodes': 0},
+            'unmatched': {'movies': 0, 'episodes': 0}, 'errors': [], 'queued': True, 'batch_id': batch_id}
+
+
+def status(state, unmatched=0, error_count=0):
+    return {'batch_id': 'b', 'state': state, 'terminal': state not in ('queued', 'running'),
+            'imported': {'movies': 1, 'episodes': 0}, 'skipped': {'movies': 0, 'episodes': 0},
+            'unmatched': {'movies': unmatched, 'episodes': 0}, 'error_count': error_count}
+
+
+class QueuedSyncTest(SyncTestCase):
+    """A server that takes the import at once and works through it in the
+    background: the answer carries a batch_id, the status call the counts."""
+
+    def setUp(self):
+        super().setUp()
+        kodi_stubs.SETTINGS['sync_bingebase_to_kodi'] = 'false'
+        self.waits = []
+        self._wait, self._clock = sync._wait, sync._clock
+        sync._wait = lambda seconds: self.waits.append(seconds) or False
+        sync._clock = lambda: sum(self.waits)
+
+    def tearDown(self):
+        sync._wait, sync._clock = self._wait, self._clock
+
+    def pending_notices(self):
+        return [n for n in kodi_stubs.NOTIFICATIONS if n.startswith('Sync sent.')]
+
+    def test_shows_the_real_count_when_the_batch_is_done_in_time(self):
+        api = FakeAPI([queued('b1')], {'b1': [status('running'), status('done', unmatched=1, error_count=2)]})
+        summary = sync.do_sync(api)
+        self.assertEqual(api.asked, ['b1', 'b1'])
+        self.assertEqual(self.waits, [2, 3])
+        self.assertEqual(summary['unmatched'], 2)
+        self.assertFalse(summary['pending'])
+        self.assertIn('2 not matched on Bingebase. See bingebase.com/integrations/kodi', kodi_stubs.NOTIFICATIONS)
+        self.assertEqual(self.pending_notices(), [])
+
+    def test_points_to_the_page_when_the_batch_is_not_done_in_time(self):
+        api = FakeAPI([queued('b1')], {'b1': [status('running')]})
+        summary = sync.do_sync(api)
+        self.assertTrue(summary['pending'])
+        self.assertLessEqual(sum(self.waits), sync.STATUS_MAX_SECONDS)
+        self.assertEqual(len(api.asked), len(self.waits))
+        self.assertEqual(self.pending_notices(), ['Sync sent. Results appear on the Bingebase Kodi page'])
+        self.assertFalse([n for n in kodi_stubs.NOTIFICATIONS if 'not matched' in n])
+        self.assertEqual(sync.full_summary_lines(summary),
+                         ['Sent to Bingebase: 3 movies, 0 episodes', 'Sync sent. Results appear on the Bingebase Kodi page'])
+        # The sync itself went through: its time is saved.
+        self.assertNotEqual(kodi_stubs.SETTINGS['last_sync_timestamp'], '2026-12-01T00:00:00Z')
+
+    def test_an_older_server_answer_is_counted_as_before_and_nothing_is_asked(self):
+        api = FakeAPI([{'unmatched': {'movies': 1, 'episodes': 0}, 'errors': ['a']}])
+        summary = sync.do_sync(api)
+        self.assertEqual(api.asked, [])
+        self.assertEqual(self.waits, [])
+        self.assertEqual(summary['unmatched'], 1)
+        self.assertIn('1 not matched on Bingebase. See bingebase.com/integrations/kodi', kodi_stubs.NOTIFICATIONS)
+
+    def test_a_failed_batch_points_to_the_page_and_is_not_asked_again(self):
+        api = FakeAPI([queued('b1')], {'b1': [status('failed', unmatched=3)]})
+        summary = sync.do_sync(api)
+        self.assertEqual(api.asked, ['b1'])
+        self.assertTrue(summary['pending'])
+        self.assertEqual(self.pending_notices(), ['Sync sent. Results appear on the Bingebase Kodi page'])
+
+    def test_a_status_call_that_fails_points_to_the_page(self):
+        api = FakeAPI([queued('b1')], {'b1': [None]})
+        self.assertTrue(sync.do_sync(api)['pending'])
+        self.assertEqual(api.asked, ['b1'])
+
+    def test_the_counts_of_several_batches_are_summed_into_one_notice(self):
+        self.movies = [{'title': 'm', 'playcount': 1}] * (sync.IMPORT_CHUNK_SIZE + 1)
+        self.episodes = [{'title': 'e', 'playcount': 1, 'tvshowid': 0}]
+        sync._format_episode_for_import = lambda episode, cache: {'title': 'e'}
+        api = FakeAPI([queued('b1'), queued('b2'), queued('b3')],
+                      {'b1': [status('done', unmatched=1)],
+                       'b2': [status('running'), status('done', error_count=3)],
+                       'b3': [status('done')]})
+        summary = sync.do_sync(api)
+        self.assertEqual(api.imports, [(500, 0), (1, 0), (0, 1)])
+        self.assertEqual(api.asked, ['b1', 'b2', 'b3', 'b2'])
+        self.assertEqual(summary['unmatched'], 4)
+        self.assertFalse(summary['pending'])
+        self.assertEqual([n for n in kodi_stubs.NOTIFICATIONS if 'not matched' in n],
+                         ['4 not matched on Bingebase. See bingebase.com/integrations/kodi'])
+
+    def test_stops_waiting_when_kodi_closes(self):
+        sync._wait = lambda seconds: True
+        api = FakeAPI([queued('b1')], {'b1': [status('done')]})
+        self.assertTrue(sync.do_sync(api)['pending'])
+        self.assertEqual(api.asked, [])
+
+    def test_counts_error_lines_given_as_a_number(self):
+        self.assertEqual(sync.count_unmatched(status('done', unmatched=1, error_count=4)), 4)
+        self.assertEqual(sync.count_unmatched({'error_count': True}), 0)
 
 
 class UserAgentTest(unittest.TestCase):
