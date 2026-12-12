@@ -13,6 +13,11 @@ from resources.lib.utils import get_setting, log, log_error, user_agent, BASE_UR
 # the server is briefly overloaded mid-first-sync.
 MAX_ATTEMPTS = 3
 BACKOFF_SECONDS = (2, 5, 10)
+# Not retried at once: Cloudflare's 524 means it stopped waiting for Bingebase,
+# which may still be working on the request (a library sync it then finishes).
+# A resend 2 seconds later would run beside the first copy. The call fails, and
+# a sync is sent again at the next sync.
+NO_RETRY_CODES = (524,)
 # One scrobble try; a failed one waits in the scrobble queue instead.
 SCROBBLE_TIMEOUT = 20
 HEADERS = {
@@ -65,6 +70,9 @@ class BingebaseAPI:
                 # 4xx is a permanent error — don't retry.
                 if 400 <= e.code < 500:
                     log_error('HTTP error {} (not retrying)'.format(e.code))
+                    raise
+                if e.code in NO_RETRY_CODES:
+                    log_error('HTTP error {} (not retrying: the server may still be working on it)'.format(e.code))
                     raise
                 log_error('HTTP error {} on attempt {}/{}'.format(e.code, attempt + 1, MAX_ATTEMPTS))
             except URLError as e:

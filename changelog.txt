@@ -5,6 +5,7 @@ v1.2.0 (not released)
 - Now Playing: a play without a duration (live TV, some streams) and a play that breaks off with an error now tell Bingebase that they are over. Before, they stayed "Watching now" until Bingebase gave up on them
 - A video started while another one still plays closes the first one: as a watch when it was past the threshold, as a stop at its position when not. Before, the first play was dropped
 - Now Playing: plays from video add-ons with no year (an episode from a stream add-on) are sent without one, so Bingebase finds the show by its title; before, the year 0 made it miss. Such an episode no longer logs a library error
+- A request Cloudflare gave up on (HTTP 524) is no longer sent again 2 seconds later: Bingebase may still be working on it, and a library sync sent twice at once could add a watch twice. The sync is reported as failed and sent again at the next sync
 
 v1.1.1 (2026-12-11)
 - Fix the sync interval setting: the menu now shows Off, 6, 12 and 24 hours as text, and a choice made there is the interval used. A value saved before this version keeps the 24 hours it always ran as
