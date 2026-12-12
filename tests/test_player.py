@@ -341,10 +341,10 @@ class AddOnStreams(PlayerTestCase):
         player_module.get_show_uniqueids = self._show_ids
         super().tearDown()
 
-    def test_no_year_is_sent_as_none(self):
+    def test_no_year_is_sent_as_zero(self):
         self.player.tag = FakeTag(media_type='episode', ids={}, year=0, db_id=-1)
         self.player.onAVStarted()
-        self.assertIsNone(self.api.events[0]['year'])
+        self.assertEqual(self.api.events[0]['year'], 0)
 
     def test_an_episode_outside_the_library_asks_the_library_nothing(self):
         self.player.tag = FakeTag(media_type='episode', ids={}, year=0, db_id=-1)

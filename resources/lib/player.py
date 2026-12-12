@@ -273,9 +273,11 @@ class BingebasePlayer(xbmc.Player):
         info = {
             'mediaType': media_type,
             'title': info_tag.getTitle(),
-            # 0 is Kodi's "no year" (add-on streams): sent as none, or
-            # Bingebase would look for a title from the year 0.
-            'year': info_tag.getYear() or None,
+            # 0 is Kodi's "no year" (add-on streams). It is sent as 0, as
+            # every earlier version did: Bingebase reads 0 as "year not
+            # known" and, for an item without ids, then matches the exact
+            # title only. A missing year would allow a looser match.
+            'year': info_tag.getYear() or 0,
             'uniqueIds': {
                 'tmdb': info_tag.getUniqueID('tmdb'),
                 'tvdb': info_tag.getUniqueID('tvdb'),
