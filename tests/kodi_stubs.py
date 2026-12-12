@@ -39,6 +39,7 @@ def install():
     xbmc.log = lambda message, level=1: None
     xbmc.getInfoLabel = lambda label: BUILD_VERSION[0]
     xbmc.executeJSONRPC = lambda request: '{"result": {}}'
+    xbmc.Player = type('Player', (object,), {})
     xbmcaddon = types.ModuleType('xbmcaddon')
     xbmcaddon.Addon = _Addon
     xbmcgui = types.ModuleType('xbmcgui')

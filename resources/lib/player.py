@@ -47,8 +47,18 @@ class BingebasePlayer(xbmc.Player):
         try:
             info_tag = self.getVideoInfoTag()
             media_type = info_tag.getMediaType()
+            media_info = None
+            if media_type in ('movie', 'episode'):
+                media_info = self._build_media_info(info_tag, media_type)
 
-            if media_type not in ('movie', 'episode'):
+            # Kodi sends no stop for a video that another one replaces (the
+            # next file started while the first still plays): the first play
+            # is closed here, as a stop at its last known position.
+            if self._playing and self._media_info is not None and media_info != self._media_info:
+                self._handle_scrobble('stop', self._last_time)
+                self._reset()
+
+            if media_info is None:
                 return
 
             if media_type == 'movie' and not get_setting_bool('scrobble_movies'):
@@ -56,7 +66,6 @@ class BingebasePlayer(xbmc.Player):
             if media_type == 'episode' and not get_setting_bool('scrobble_episodes'):
                 return
 
-            media_info = self._build_media_info(info_tag, media_type)
             if not self._identifiable(media_info):
                 # A file Kodi's library knows nothing about: Bingebase could
                 # not tell what it is, so nothing is sent for it.
@@ -86,6 +95,10 @@ class BingebasePlayer(xbmc.Player):
 
         self._handle_scrobble('stop', self._last_time)
         self._reset()
+
+    def onPlayBackError(self):
+        # A play that broke off is a stop at the last known position.
+        self.onPlayBackStopped()
 
     def onPlayBackEnded(self):
         if not self._playing or self._media_info is None:
@@ -170,7 +183,12 @@ class BingebasePlayer(xbmc.Player):
         threading.Thread(target=self.api.playback_event, args=(payload,), daemon=True).start()
 
     def _handle_scrobble(self, event, current_time):
-        if self._total_time <= 0 or self._skipped_source:
+        if self._skipped_source:
+            return
+        if self._total_time <= 0:
+            # No duration (live TV, some streams): never a watch, but the
+            # live session on Bingebase is told that the play is over.
+            self._send_live('stop')
             return
 
         percent = (current_time / self._total_time) * 100
