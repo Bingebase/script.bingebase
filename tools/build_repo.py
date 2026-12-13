@@ -40,9 +40,9 @@ REPO_ID = 'repository.bingebase'
 STABLE_REPO_ZIP = 'repository.bingebase.zip'
 
 # Never inside a zip Kodi installs (the official repository's checker rejects
-# or warns about these).
-FORBIDDEN_PARTS = ('.git', '.github', '__pycache__', '.DS_Store', 'tools', 'tests',
-                   'SUBMISSION.md', '.gitignore', '.gitattributes', REPO_ID)
+# or warns about these), and neither is any hidden file or folder (a name
+# starting with a dot: .git, .github, .gitignore, .DS_Store and the like).
+FORBIDDEN_PARTS = ('__pycache__', 'tools', 'tests', REPO_ID)
 
 
 def fail(message):
@@ -117,7 +117,7 @@ def strip_declaration(xml_text):
 def check_files(addon_id, files):
     for name, _ in files:
         for part in name.split('/'):
-            if part in FORBIDDEN_PARTS or part.endswith('.pyc'):
+            if part in FORBIDDEN_PARTS or part.startswith('.') or part.endswith('.pyc'):
                 fail('{}: {} must not be in the zip'.format(addon_id, name))
 
 

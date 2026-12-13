@@ -2,7 +2,7 @@
 
 A Kodi repository of our own, so people can install Bingebase once and get every update without waiting for the official Kodi repository's review. Prepared, not hosted yet.
 
-- `repository.bingebase/`: the repository add-on (version 1.0.0). It points Kodi at `https://bingebase.com/kodi/`.
+- `repository.bingebase/`: the repository add-on (version 1.0.1). It points Kodi at `https://bingebase.com/kodi/`.
 - `tools/build_repo.py`: builds everything that goes on the web from this checkout. Python standard library only.
 
 ## Why it lives in this repository
@@ -24,8 +24,8 @@ addons.xml                                          both add-ons' addon.xml
 addons.xml.md5                                      MD5 of addons.xml (hex only)
 addons.xml.sha256                                   SHA-256 of addons.xml (the repository add-on checks this one)
 repository.bingebase.zip                            the repository add-on under a name that never changes
-repository.bingebase/repository.bingebase-1.0.0.zip
-repository.bingebase/repository.bingebase-1.0.0.zip.sha256
+repository.bingebase/repository.bingebase-1.0.1.zip
+repository.bingebase/repository.bingebase-1.0.1.zip.sha256
 repository.bingebase/icon.png
 script.bingebase/script.bingebase-1.1.1.zip
 script.bingebase/script.bingebase-1.1.1.zip.sha256
