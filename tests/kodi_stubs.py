@@ -7,7 +7,7 @@ SETTINGS = {}
 NOTIFICATIONS = []
 STRINGS = {
     32051: '{0} not matched on Bingebase. See {1}',
-    32056: 'Sent to Bingebase: {0} movies, {1} episodes',
+    32056: 'Sent to Bingebase. Movies: {0}, episodes: {1}',
     32057: 'Marked watched in Kodi: {0}',
     32058: 'Sync sent. Results appear on the Bingebase Kodi page',
 }

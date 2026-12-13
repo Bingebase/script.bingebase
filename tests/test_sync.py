@@ -110,9 +110,9 @@ class DoSyncTest(SyncTestCase):
 
     def test_the_closing_lines_of_a_full_sync(self):
         self.assertEqual(sync.full_summary_lines({'movies': 4, 'episodes': 9, 'unmatched': 0, 'marked': 0}),
-                         ['Sent to Bingebase: 4 movies, 9 episodes'])
+                         ['Sent to Bingebase. Movies: 4, episodes: 9'])
         self.assertEqual(sync.full_summary_lines({'movies': 4, 'episodes': 9, 'unmatched': 2, 'marked': 7}),
-                         ['Sent to Bingebase: 4 movies, 9 episodes',
+                         ['Sent to Bingebase. Movies: 4, episodes: 9',
                           '2 not matched on Bingebase. See bingebase.com/integrations/kodi',
                           'Marked watched in Kodi: 7'])
 
@@ -165,7 +165,7 @@ class QueuedSyncTest(SyncTestCase):
         self.assertEqual(self.pending_notices(), ['Sync sent. Results appear on the Bingebase Kodi page'])
         self.assertFalse([n for n in kodi_stubs.NOTIFICATIONS if 'not matched' in n])
         self.assertEqual(sync.full_summary_lines(summary),
-                         ['Sent to Bingebase: 3 movies, 0 episodes', 'Sync sent. Results appear on the Bingebase Kodi page'])
+                         ['Sent to Bingebase. Movies: 3, episodes: 0', 'Sync sent. Results appear on the Bingebase Kodi page'])
         # The sync itself went through: its time is saved.
         self.assertNotEqual(kodi_stubs.SETTINGS['last_sync_timestamp'], '2026-12-01T00:00:00Z')
 

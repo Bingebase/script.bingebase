@@ -129,7 +129,7 @@ msgid "Scrobbled: {0}"
 msgstr ""
 
 msgctxt "#32041"
-msgid "Sync complete: {0} movies, {1} episodes"
+msgid "Sync complete. Movies: {0}, episodes: {1}"
 msgstr ""
 
 msgctxt "#32042"
@@ -149,11 +149,11 @@ msgid "Syncing..."
 msgstr ""
 
 msgctxt "#32046"
-msgid "Import complete: {0} movies, {1} episodes"
+msgid "Import complete. Movies: {0}, episodes: {1}"
 msgstr ""
 
 msgctxt "#32047"
-msgid "Export complete: {0} items marked as watched"
+msgid "Export complete. Marked as watched: {0}"
 msgstr ""
 
 msgctxt "#32048"
@@ -189,7 +189,7 @@ msgid "Sent {0} of {1}"
 msgstr ""
 
 msgctxt "#32056"
-msgid "Sent to Bingebase: {0} movies, {1} episodes"
+msgid "Sent to Bingebase. Movies: {0}, episodes: {1}"
 msgstr ""
 
 msgctxt "#32057"
