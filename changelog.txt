@@ -1,4 +1,4 @@
-v1.2.0 (not released)
+v1.2.0 (2026-12-13)
 - New button "Send everything again" in Settings, Sync: one full sync on the connection the add-on already has. Every watched movie and episode in Kodi is sent again and the whole Bingebase history is read again, in the directions the settings allow. It asks first, shows progress in the corner and ends with the counts. Bingebase keeps one watch per item for a sync, so nothing is added twice. Before, a full run needed Disconnect and Authorize
 - After a sync that sent items, Kodi shows how many of them Bingebase could not match ("3 not matched on Bingebase. See bingebase.com/integrations/kodi"). The page lists them by name. The count covers the items of that sync; "Send everything again" gives the count for the whole library
 - Every request names the add-on's version and Kodi's in the User-Agent ("Kodi/script.bingebase 1.2.0 (Kodi 21.2)")
